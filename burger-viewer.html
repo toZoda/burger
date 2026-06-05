@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hans im Glück - Burger Simulation</title>
+    <style>
+        :root {
+            --ink: #1d2818;
+            --muted: #6f765b;
+            --paper: #fbf6e8;
+            --paper-strong: #fffaf0;
+            --panel: rgba(251, 246, 232, 0.94);
+            --panel-border: rgba(55, 74, 41, 0.22);
+            --accent: #8b6a2f;
+            --accent-strong: #27391e;
+            --leaf: #56733f;
+            --rose: #a34c38;
+            --gold: #c99b32;
+            --birch: #f4efe0;
+            --shadow: rgba(29, 40, 24, 0.24);
+        }
+
+        * { box-sizing: border-box; }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            font-family: "Avenir Next", Avenir, Montserrat, "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+            color: var(--ink);
+            background:
+                linear-gradient(90deg, transparent 0 7%, rgba(255,255,255,0.42) 7% 8.4%, transparent 8.4% 16%, rgba(255,255,255,0.5) 16% 17.3%, transparent 17.3% 31%, rgba(255,255,255,0.44) 31% 32.5%, transparent 32.5% 48%, rgba(255,255,255,0.48) 48% 49.4%, transparent 49.4% 66%, rgba(255,255,255,0.42) 66% 67.6%, transparent 67.6% 81%, rgba(255,255,255,0.5) 81% 82.3%, transparent 82.3% 100%),
+                radial-gradient(circle at 22% 20%, rgba(222, 191, 112, 0.72), transparent 30%),
+                linear-gradient(135deg, #eef1d8 0%, #d8e0bc 35%, #b3c194 100%);
+            overflow: hidden;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .shell {
+            position: absolute;
+            inset: 18px;
+            display: grid;
+            grid-template-columns: minmax(260px, 340px) minmax(0, 1fr) minmax(260px, 330px);
+            gap: 16px;
+            pointer-events: none;
+        }
+
+        .panel {
+            pointer-events: auto;
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            box-shadow: 0 18px 50px var(--shadow);
+            backdrop-filter: blur(20px);
+        }
+
+        .left-panel,
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .brand {
+            padding: 18px 18px 14px;
+            border-bottom: 1px solid var(--panel-border);
+            background:
+                linear-gradient(90deg, rgba(244, 239, 224, 0.8), rgba(255, 250, 240, 0.32)),
+                linear-gradient(180deg, rgba(255,255,255,0.36), rgba(255,255,255,0));
+        }
+
+        .eyebrow {
+            margin: 0 0 4px;
+            color: var(--leaf);
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(1.7rem, 2.2vw, 2.45rem);
+            line-height: 1.02;
+            letter-spacing: 0;
+            text-transform: uppercase;
+        }
+
+        .subline {
+            margin: 9px 0 0;
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.38;
+        }
+
+        .builder {
+            padding: 14px;
+            overflow: auto;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 0 10px;
+            font-size: 0.78rem;
+            font-weight: 850;
+            color: var(--accent-strong);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .ingredient-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .ingredient-sections {
+            display: grid;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .ingredient-section .ingredient-grid {
+            margin-bottom: 0;
+        }
+
+        .category-title {
+            margin-top: 0;
+            margin-bottom: 8px;
+            color: var(--leaf);
+            font-size: 0.7rem;
+        }
+
+        .name-tools {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 8px;
+            margin: 14px 0 18px;
+        }
+
+        .name-input {
+            width: 100%;
+            min-height: 42px;
+            padding: 10px 12px;
+            color: var(--ink);
+            background: rgba(255, 255, 255, 0.58);
+            border: 1px solid rgba(90, 64, 35, 0.18);
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .name-input:focus {
+            border-color: rgba(90, 64, 35, 0.38);
+            box-shadow: 0 0 0 3px rgba(143, 94, 44, 0.12);
+        }
+
+        .ingredient {
+            display: grid;
+            grid-template-columns: 36px minmax(0, 1fr);
+            gap: 9px;
+            align-items: center;
+            width: 100%;
+            min-height: 64px;
+            padding: 9px;
+            color: var(--ink);
+            text-align: left;
+            background: rgba(255, 255, 255, 0.46);
+            border: 1px solid rgba(90, 64, 35, 0.16);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .ingredient:hover {
+            transform: translateY(-2px);
+            border-color: rgba(90, 64, 35, 0.32);
+            box-shadow: 0 8px 20px rgba(66, 39, 17, 0.13);
+        }
+
+        .ingredient:active {
+            transform: translateY(0);
+        }
+
+        .swatch {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+        }
+
+        .ingredient strong {
+            display: block;
+            overflow: hidden;
+            font-size: 0.9rem;
+            line-height: 1.15;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ingredient span {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+
+        .ingredient em {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 2px 6px;
+            color: var(--paper);
+            background: var(--leaf);
+            border-radius: 999px;
+            font-size: 0.65rem;
+            font-style: normal;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding-top: 2px;
+        }
+
+        .action {
+            min-height: 42px;
+            padding: 10px 12px;
+            color: var(--paper);
+            background: var(--accent-strong);
+            border: 0;
+            border-radius: 8px;
+            box-shadow: 0 9px 20px rgba(75, 44, 20, 0.22);
+            cursor: pointer;
+            font-size: 0.86rem;
+            font-weight: 800;
+        }
+
+        .action.secondary {
+            color: var(--accent-strong);
+            background: rgba(255, 255, 255, 0.62);
+            border: 1px solid rgba(90, 64, 35, 0.18);
+            box-shadow: none;
+        }
+
+        .action:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+
+        .action.compact {
+            min-width: 42px;
+            padding: 10px 12px;
+            box-shadow: none;
+        }
+
+        .center-hud {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .status-card {
+            min-width: min(520px, 100%);
+            padding: 12px 14px;
+            text-align: center;
+        }
+
+        .status-card strong {
+            display: block;
+            font-size: 0.95rem;
+        }
+
+        .status-card span {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .right-panel {
+            align-self: stretch;
+        }
+
+        .ticket {
+            padding: 16px;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .total {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .total-label {
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .total-value {
+            font-size: 2.1rem;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .score-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: center;
+            margin-top: 14px;
+        }
+
+        .bar {
+            height: 9px;
+            overflow: hidden;
+            background: rgba(90, 64, 35, 0.14);
+            border-radius: 999px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--rose), var(--gold), var(--leaf));
+            border-radius: inherit;
+            transition: width 0.38s ease;
+        }
+
+        .metric {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 0.82rem;
+        }
+
+        .metric b {
+            color: var(--ink);
+        }
+
+        .stack-list {
+            min-height: 0;
+            padding: 14px;
+            overflow: auto;
+        }
+
+        .saved-list {
+            padding: 14px;
+            border-top: 1px solid var(--panel-border);
+        }
+
+        .saved-items {
+            display: grid;
+            gap: 8px;
+            max-height: 150px;
+            overflow: auto;
+        }
+
+        .saved-item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            align-items: center;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.46);
+            border: 1px solid rgba(90, 64, 35, 0.13);
+            border-radius: 8px;
+        }
+
+        .saved-load {
+            min-width: 0;
+            padding: 0;
+            color: var(--ink);
+            text-align: left;
+            background: transparent;
+            border: 0;
+            cursor: pointer;
+        }
+
+        .saved-load strong,
+        .saved-load span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .saved-load span {
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 0.76rem;
+        }
+
+        .stack-empty {
+            padding: 16px;
+            color: var(--muted);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.38);
+            border: 1px dashed rgba(90, 64, 35, 0.24);
+            border-radius: 8px;
+        }
+
+        .order-item {
+            display: grid;
+            grid-template-columns: 26px 1fr auto;
+            gap: 9px;
+            align-items: center;
+            min-height: 42px;
+            margin-bottom: 8px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(90, 64, 35, 0.13);
+            border-radius: 8px;
+        }
+
+        .order-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 7px;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+        }
+
+        .order-name {
+            overflow: hidden;
+            font-size: 0.88rem;
+            font-weight: 800;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .remove {
+            width: 30px;
+            height: 30px;
+            color: var(--accent-strong);
+            background: transparent;
+            border: 1px solid rgba(90, 64, 35, 0.18);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 900;
+        }
+
+        .camera-tools {
+            position: absolute;
+            right: 18px;
+            bottom: 18px;
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .tool {
+            width: 42px;
+            height: 42px;
+            color: var(--accent-strong);
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            box-shadow: 0 12px 26px var(--shadow);
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 900;
+        }
+
+        .toast {
+            position: absolute;
+            left: 50%;
+            bottom: 24px;
+            max-width: min(520px, calc(100% - 36px));
+            padding: 12px 16px;
+            color: var(--paper);
+            text-align: center;
+            background: rgba(41, 29, 19, 0.92);
+            border-radius: 8px;
+            box-shadow: 0 20px 40px rgba(41, 29, 19, 0.26);
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, 14px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        .download-gate {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            display: grid;
+            place-items: center;
+            padding: 18px;
+            background: rgba(29, 40, 24, 0.48);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+        }
+
+        .download-gate[hidden] {
+            display: none;
+        }
+
+        .download-dialog {
+            width: min(420px, 100%);
+            padding: 18px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            box-shadow: 0 24px 70px rgba(20, 30, 15, 0.34);
+        }
+
+        .download-dialog h2 {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .download-dialog p {
+            margin: 8px 0 14px;
+            color: var(--muted);
+            font-size: 0.88rem;
+            line-height: 1.35;
+        }
+
+        .download-dialog input {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            background: var(--field);
+            border: 1px solid var(--line-soft);
+            border-radius: 10px;
+            outline: none;
+            font-weight: 800;
+        }
+
+        .download-dialog input:focus {
+            border-color: var(--leaf);
+            box-shadow: 0 0 0 3px rgba(86, 115, 63, 0.16);
+        }
+
+        .download-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
+
+        .download-error {
+            min-height: 18px;
+            margin-top: 8px;
+            color: var(--rose);
+            font-size: 0.82rem;
+            font-weight: 800;
+        }
+
+        /* Uploaded burgeroman design: stage + picker + summary layout */
+        #app[data-layout] {
+            --radius: 14px;
+            --radius-sm: 10px;
+            --line: rgba(55, 74, 41, 0.2);
+            --line-soft: rgba(90, 64, 35, 0.14);
+            --field: rgba(255, 255, 255, 0.58);
+            --card: rgba(255, 255, 255, 0.5);
+            --accent-ink: #fbf6e8;
+        }
+
+        #app[data-layout] .app {
+            position: absolute;
+            inset: 16px;
+            display: grid;
+            grid-template-columns: minmax(320px, 380px) minmax(0, 1fr) minmax(300px, 340px);
+            grid-template-rows: auto minmax(0, 1fr);
+            grid-template-areas:
+                "top top top"
+                "side stage summary";
+            gap: 14px;
+        }
+
+        #app[data-layout] .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: 0 18px 50px var(--shadow);
+            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(18px);
+        }
+
+        .topbar {
+            grid-area: top;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            pointer-events: auto;
+        }
+
+        .brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            flex: none;
+            color: var(--paper);
+            background: var(--accent-strong);
+            border-radius: 12px;
+            font-weight: 900;
+            font-size: 1.2rem;
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.12);
+        }
+
+        .brand-eyebrow {
+            margin: 0;
+            color: var(--leaf);
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .brand-title {
+            margin: 1px 0 0;
+            font-size: 1.3rem;
+            line-height: 1;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .layout-switch {
+            display: inline-flex;
+            gap: 2px;
+            padding: 4px;
+            background: var(--field);
+            border: 1px solid var(--line-soft);
+            border-radius: 999px;
+        }
+
+        .layout-switch button {
+            min-height: 36px;
+            padding: 7px 13px;
+            color: var(--muted);
+            background: transparent;
+            border: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+
+        .layout-switch button[aria-pressed="true"] {
+            color: var(--paper);
+            background: var(--accent-strong);
+        }
+
+        .spacer { flex: 1; }
+
+        .price-chip {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 7px;
+            padding: 8px 14px;
+            color: var(--paper);
+            background: var(--accent-strong);
+            border-radius: 999px;
+            font-weight: 900;
+        }
+
+        .price-chip span:first-child {
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            opacity: 0.72;
+        }
+
+        .stage {
+            grid-area: stage;
+            position: relative;
+            min-height: 0;
+            overflow: hidden;
+            pointer-events: auto;
+        }
+
+        .stage canvas {
+            height: 100%;
+        }
+
+        .stage-name {
+            position: absolute;
+            left: 16px;
+            top: 14px;
+            z-index: 4;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-width: min(60%, 360px);
+            padding: 10px 14px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            box-shadow: 0 10px 26px var(--shadow);
+        }
+
+        .stage-name span:first-child {
+            color: var(--leaf);
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .stage-name strong {
+            overflow: hidden;
+            font-size: 1.15rem;
+            line-height: 1.05;
+            font-weight: 900;
+            text-overflow: ellipsis;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .coach {
+            position: absolute;
+            left: 50%;
+            bottom: 16px;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            max-width: min(92%, 470px);
+            padding: 9px 15px 9px 11px;
+            color: var(--paper);
+            background: rgba(33, 46, 25, 0.92);
+            border-radius: 999px;
+            box-shadow: 0 14px 30px rgba(20, 30, 15, 0.3);
+            transform: translateX(-50%);
+            font-size: 0.86rem;
+        }
+
+        .coach-step {
+            display: grid;
+            place-items: center;
+            width: 22px;
+            height: 22px;
+            flex: none;
+            color: #2a2113;
+            background: var(--gold);
+            border-radius: 50%;
+            font-size: 0.74rem;
+            font-weight: 900;
+        }
+
+        .region-side {
+            grid-area: side;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 0;
+            padding: 14px;
+            pointer-events: auto;
+        }
+
+        .catnav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .cat {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-height: 46px;
+            padding: 9px 14px 9px 9px;
+            color: var(--ink);
+            background: var(--card);
+            border: 1px solid var(--line-soft);
+            border-radius: 999px;
+            cursor: pointer;
+            font-weight: 800;
+            transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+        }
+
+        .cat:hover { transform: translateY(-1px); }
+
+        .cat[aria-selected="true"] {
+            color: var(--paper);
+            background: var(--accent-strong);
+            border-color: var(--accent-strong);
+        }
+
+        .cat-step {
+            display: grid;
+            place-items: center;
+            width: 26px;
+            height: 26px;
+            flex: none;
+            color: var(--accent-strong);
+            background: var(--paper-strong);
+            border-radius: 50%;
+            font-size: 0.78rem;
+            font-weight: 900;
+        }
+
+        .cat[aria-selected="true"] .cat-step {
+            color: #2a2113;
+            background: var(--gold);
+        }
+
+        .cat-count {
+            display: grid;
+            place-items: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 5px;
+            color: #fff;
+            background: var(--leaf);
+            border-radius: 999px;
+            font-size: 0.68rem;
+            font-weight: 800;
+        }
+
+        .picker {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            min-height: 0;
+            overflow: auto;
+        }
+
+        .picker-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .picker-title {
+            font-size: 1.05rem;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .picker-hint {
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .picker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+            gap: 10px;
+        }
+
+        #app[data-layout] .ingredient {
+            position: relative;
+            grid-template-columns: 40px 1fr 28px;
+            min-height: 62px;
+            padding: 10px;
+            background: var(--card);
+            border-color: var(--line-soft);
+            border-radius: var(--radius-sm);
+        }
+
+        #app[data-layout] .ingredient::after {
+            content: "+";
+            display: grid;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            color: var(--paper);
+            background: var(--accent-strong);
+            border-radius: 50%;
+            font-size: 1.1rem;
+            font-weight: 900;
+        }
+
+        #app[data-layout] .ingredient.selected {
+            border-color: var(--leaf);
+            box-shadow: inset 0 0 0 1.5px var(--leaf);
+        }
+
+        #app[data-layout] .ingredient .swatch {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+        }
+
+        .actionbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .actionbar .action {
+            min-height: 50px;
+            border-radius: 12px;
+        }
+
+        .actionbar .action.primary {
+            flex: 1;
+        }
+
+        .actionbar .action.icon {
+            width: 50px;
+            padding: 0;
+        }
+
+        .action.is-hidden,
+        .step-error[hidden] {
+            display: none;
+        }
+
+        .step-error {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 10px 12px;
+            color: #651f13;
+            background: rgba(255, 238, 226, 0.92);
+            border: 1px solid rgba(163, 76, 56, 0.36);
+            border-radius: 12px;
+            font-size: 0.84rem;
+            font-weight: 800;
+            box-shadow: 0 8px 18px rgba(163, 76, 56, 0.12);
+        }
+
+        .step-error::before {
+            content: "!";
+            display: grid;
+            place-items: center;
+            width: 22px;
+            height: 22px;
+            flex: none;
+            color: #fff8ef;
+            background: var(--rose);
+            border-radius: 50%;
+            font-size: 0.78rem;
+            font-weight: 900;
+        }
+
+        .region-summary {
+            grid-area: summary;
+            min-height: 0;
+            padding: 16px;
+            overflow: auto;
+            pointer-events: auto;
+        }
+
+        .summary-inner {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-height: 0;
+        }
+
+        .sum-head {
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            color: var(--accent-strong);
+            background: var(--field);
+            border: 1px solid var(--line-soft);
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 900;
+        }
+
+        .sum-price {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .sum-price .price-value {
+            font-size: 2.3rem;
+            font-weight: 900;
+            line-height: 0.95;
+        }
+
+        .sum-price .layer-count {
+            color: var(--muted);
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .score-label,
+        .stack-title,
+        .saved-title {
+            color: var(--accent-strong);
+            font-size: 0.72rem;
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        #app[data-layout] .stack-list,
+        #app[data-layout] .saved-items {
+            display: grid;
+            gap: 7px;
+            padding: 0;
+            max-height: none;
+        }
+
+        #app[data-layout] .order-item,
+        #app[data-layout] .saved-item {
+            border-color: var(--line-soft);
+            border-radius: 10px;
+        }
+
+        #app[data-layout="buehne"] .app {
+            inset: 0;
+            display: block;
+        }
+
+        #app[data-layout="buehne"] .stage {
+            position: absolute;
+            inset: 0;
+            border-radius: 0;
+        }
+
+        #app[data-layout="buehne"] .topbar {
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            top: 16px;
+            z-index: 6;
+        }
+
+        #app[data-layout="buehne"] .region-side {
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            bottom: 16px;
+            z-index: 6;
+            max-height: 38vh;
+        }
+
+        #app[data-layout="buehne"] .picker-grid {
+            display: flex;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+
+        #app[data-layout="buehne"] .ingredient {
+            width: 190px;
+            flex: none;
+        }
+
+        #app[data-layout="buehne"] .region-summary {
+            position: absolute;
+            right: 16px;
+            top: 86px;
+            z-index: 6;
+            width: 300px;
+            max-height: calc(100% - 300px);
+        }
+
+        #app[data-layout="kiosk"] .app {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            grid-template-areas: "top" "stage" "side";
+        }
+
+        #app[data-layout="kiosk"] .region-summary {
+            grid-area: stage;
+            align-self: start;
+            justify-self: end;
+            z-index: 5;
+            width: min(300px, 44%);
+            margin: 12px;
+        }
+
+        @media (max-width: 1000px) {
+            body {
+                overflow: auto;
+            }
+
+            #app {
+                min-height: 100%;
+                height: auto;
+                overflow: visible;
+            }
+
+            canvas {
+                height: 56vh;
+                min-height: 420px;
+            }
+
+            #app[data-layout] .app {
+                position: static;
+                inset: auto;
+                display: flex;
+                flex-direction: column;
+                min-height: 100vh;
+                gap: 0;
+            }
+
+            #app[data-layout] .topbar {
+                position: sticky;
+                top: 0;
+                z-index: 30;
+                border-radius: 0;
+                flex-wrap: wrap;
+            }
+
+            #app[data-layout] .layout-switch {
+                order: 3;
+                width: 100%;
+                justify-content: center;
+            }
+
+            #app[data-layout] .stage {
+                height: 48vh;
+                min-height: 340px;
+                border-radius: 0;
+                flex: none;
+            }
+
+            #app[data-layout] .stage canvas {
+                height: 100%;
+                min-height: 0;
+            }
+
+            #app[data-layout] .region-side,
+            #app[data-layout] .region-summary {
+                position: static;
+                inset: auto;
+                width: auto;
+                max-height: none;
+                margin: 12px;
+            }
+
+            #app[data-layout] .catnav {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+            }
+
+            #app[data-layout] .cat {
+                flex: none;
+            }
+
+            #app[data-layout] .picker-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                overflow: visible;
+            }
+
+            #app[data-layout] .ingredient {
+                width: auto;
+            }
+
+            .shell {
+                position: relative;
+                inset: auto;
+                grid-template-columns: 1fr;
+                padding: 12px;
+            }
+
+            .center-hud {
+                order: -1;
+            }
+
+            .camera-tools {
+                top: 12px;
+                right: 12px;
+                bottom: auto;
+            }
+        }
+
+        @media (max-width: 560px) {
+            #app[data-layout] .picker-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #app[data-layout] .actionbar {
+                flex-wrap: wrap;
+            }
+
+            #app[data-layout] .actionbar .action.primary {
+                flex-basis: 100%;
+            }
+
+            .ingredient-grid,
+            .actions {
+                grid-template-columns: 1fr;
+            }
+
+            .brand {
+                padding: 15px;
+            }
+
+            .total-value {
+                font-size: 1.72rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main id="app" data-layout="theke">
+        <div class="app">
+            <header class="topbar panel">
+                <div class="brand-lockup">
+                    <span class="brand-mark">G</span>
+                    <span>
+                        <p class="brand-eyebrow">Burgergrill & Bar</p>
+                        <h1 class="brand-title">Glückomat</h1>
+                    </span>
+                </div>
+                <div id="layoutSwitch" class="layout-switch" role="group" aria-label="Layout wählen">
+                    <button type="button" data-layout-value="theke" aria-pressed="true">Theke</button>
+                    <button type="button" data-layout-value="buehne" aria-pressed="false">Bühne</button>
+                    <button type="button" data-layout-value="kiosk" aria-pressed="false">Kiosk</button>
+                </div>
+                <div class="spacer"></div>
+                <div class="price-chip" title="Aktuelle Summe">
+                    <span>Summe</span>
+                    <span id="priceChipValue">0,00 €</span>
+                </div>
+            </header>
+
+            <section class="stage panel" aria-label="3D-Vorschau">
+                <canvas id="canvas" aria-label="Interaktive 3D Burger Simulation"></canvas>
+                <div class="stage-name">
+                    <span>Dein Burger</span>
+                    <strong id="burgerName">Glücksgriff</strong>
+                </div>
+                <div class="coach">
+                    <span id="coachStep" class="coach-step">1</span>
+                    <span id="statusText">Wähle dein Brötchen</span>
+                </div>
+                <div class="camera-tools" aria-label="Kamera">
+                    <button id="autoRotate" class="tool" title="Auto-Drehung pausieren">||</button>
+                    <button id="explode" class="tool" title="Schichten auseinanderziehen">+</button>
+                    <button id="cameraReset" class="tool" title="Kamera zurücksetzen">⌂</button>
+                </div>
+            </section>
+
+            <section class="region-side panel" aria-label="Zutaten wählen">
+                <nav id="catnav" class="catnav" aria-label="Kategorien"></nav>
+                <div class="picker">
+                    <div class="picker-head">
+                        <span id="pickerTitle" class="picker-title">Brötchen</span>
+                        <span id="pickerHint" class="picker-hint">Wähle deine Basis</span>
+                    </div>
+                    <div id="ingredients" class="picker-grid"></div>
+                </div>
+                <div id="stepError" class="step-error" role="alert" hidden></div>
+                <div class="actionbar">
+                    <button id="backStep" class="action secondary">Zurück</button>
+                    <button id="nextStep" class="action primary">Weiter</button>
+                    <button id="serve" class="action primary is-hidden">Servieren</button>
+                    <button id="undo" class="action secondary icon" title="Rückgängig" aria-label="Rückgängig" disabled>↶</button>
+                    <button id="reset" class="action secondary icon" title="Teller leeren" aria-label="Teller leeren" disabled>⌫</button>
+                    <button id="chefPick" class="action secondary">Glücksgriff</button>
+                    <button id="randomBurger" class="action secondary">Waldzufall</button>
+                </div>
+            </section>
+
+            <aside class="region-summary panel" aria-label="Bestellübersicht">
+                <div class="summary-inner">
+                    <div class="sum-head">
+                        <input id="nameInput" class="name-input" maxlength="34" placeholder="Burgername" aria-label="Burgername">
+                        <button id="randomName" class="icon-btn" type="button" title="Zufallsname" aria-label="Zufallsname">⚄</button>
+                        <button id="saveBurger" class="icon-btn" type="button" title="Als Favorit speichern" aria-label="Als Favorit speichern" disabled>♡</button>
+                    </div>
+
+                    <div class="sum-price">
+                        <span id="price" class="price-value">0,00 €</span>
+                        <span id="layerCount" class="layer-count">0 Schichten</span>
+                    </div>
+
+                    <div class="score-row">
+                        <div>
+                            <div class="score-label">Balance</div>
+                            <div class="bar"><div id="scoreFill" class="bar-fill"></div></div>
+                        </div>
+                        <b id="scoreText" class="score-value">0</b>
+                    </div>
+
+                    <div class="metrics">
+                        <div class="metric"><span>Saftigkeit</span><b id="juicy">0</b></div>
+                        <div class="metric"><span>Frische</span><b id="fresh">0</b></div>
+                        <div class="metric"><span>Würze</span><b id="spice">0</b></div>
+                    </div>
+
+                    <div>
+                        <div class="stack-title">Im Burger</div>
+                        <div id="stackList" class="stack-list">
+                            <div class="stack-empty">Noch keine Zutaten im Burger.</div>
+                        </div>
+                    </div>
+
+                    <div class="saved-list">
+                        <div class="saved-title">Gespeichert</div>
+                        <div id="savedList" class="saved-items">
+                            <div class="stack-empty">Noch keine Favoriten.</div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div id="downloadGate" class="download-gate" hidden>
+            <div class="download-dialog" role="dialog" aria-modal="true" aria-labelledby="downloadTitle">
+                <h2 id="downloadTitle">Dateien herunterladen</h2>
+                <p>Passwort eingeben, um alle Projektdateien als einzelne Downloads zu starten.</p>
+                <input id="downloadPassword" type="password" autocomplete="off" placeholder="Passwort" aria-label="Download-Passwort">
+                <div id="downloadError" class="download-error" aria-live="polite"></div>
+                <div class="download-actions">
+                    <button id="downloadCancel" class="action secondary" type="button">Abbrechen</button>
+                    <button id="downloadConfirm" class="action" type="button">Herunterladen</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+    (() => {
+        const canvas = document.getElementById("canvas");
+        const ingredientsEl = document.getElementById("ingredients");
+        const catnavEl = document.getElementById("catnav");
+        const pickerTitleEl = document.getElementById("pickerTitle");
+        const pickerHintEl = document.getElementById("pickerHint");
+        const stackListEl = document.getElementById("stackList");
+        const savedListEl = document.getElementById("savedList");
+        const burgerNameEl = document.getElementById("burgerName");
+        const nameInputEl = document.getElementById("nameInput");
+        const statusTextEl = document.getElementById("statusText");
+        const coachStepEl = document.getElementById("coachStep");
+        const layerCountEl = document.getElementById("layerCount");
+        const priceEl = document.getElementById("price");
+        const priceChipEl = document.getElementById("priceChipValue");
+        const scoreFillEl = document.getElementById("scoreFill");
+        const scoreTextEl = document.getElementById("scoreText");
+        const juicyEl = document.getElementById("juicy");
+        const freshEl = document.getElementById("fresh");
+        const spiceEl = document.getElementById("spice");
+        const undoBtn = document.getElementById("undo");
+        const resetBtn = document.getElementById("reset");
+        const serveBtn = document.getElementById("serve");
+        const backStepBtn = document.getElementById("backStep");
+        const nextStepBtn = document.getElementById("nextStep");
+        const chefPickBtn = document.getElementById("chefPick");
+        const randomBurgerBtn = document.getElementById("randomBurger");
+        const randomNameBtn = document.getElementById("randomName");
+        const saveBurgerBtn = document.getElementById("saveBurger");
+        const autoRotateBtn = document.getElementById("autoRotate");
+        const explodeBtn = document.getElementById("explode");
+        const cameraResetBtn = document.getElementById("cameraReset");
+        const layoutSwitchEl = document.getElementById("layoutSwitch");
+        const stepErrorEl = document.getElementById("stepError");
+        const toastEl = document.getElementById("toast");
+        const downloadGateEl = document.getElementById("downloadGate");
+        const downloadPasswordEl = document.getElementById("downloadPassword");
+        const downloadErrorEl = document.getElementById("downloadError");
+        const downloadCancelBtn = document.getElementById("downloadCancel");
+        const downloadConfirmBtn = document.getElementById("downloadConfirm");
+
+        if (!window.THREE) {
+            statusTextEl.textContent = "Three.js konnte nicht geladen werden. Bitte prüfe die Netzwerkverbindung.";
+            return;
+        }
+
+        const catalog = [
+            { id: "bottom", category: "Brötchen deiner Wahl", label: "Sauerteig unten", tag: "Basis", price: 1.4, color: "#c8893d", type: "bun", juicy: 6, fresh: 7, spice: 3 },
+            { id: "top", category: "Brötchen deiner Wahl", label: "Sauerteig oben", tag: "Basis", price: 1.4, color: "#dfa24e", type: "topBun", juicy: 6, fresh: 7, spice: 3 },
+            { id: "brioche_bottom", category: "Brötchen deiner Wahl", label: "Brioche unten", tag: "fluffig", price: 1.6, color: "#e2a64e", type: "bun", juicy: 7, fresh: 6, spice: 3 },
+            { id: "brioche_top", category: "Brötchen deiner Wahl", label: "Brioche oben", tag: "fluffig", price: 1.6, color: "#edb65c", type: "topBun", juicy: 7, fresh: 6, spice: 3 },
+            { id: "beef", category: "Bratlinge", label: "100 % Rindfleisch", tag: "Klassik", price: 4.7, color: "#5b2b20", type: "patty", juicy: 24, fresh: 5, spice: 17 },
+            { id: "chicken", category: "Bratlinge", label: "Hähnchenbrust", tag: "Protein", price: 4.2, color: "#c58b55", type: "patty", juicy: 18, fresh: 8, spice: 12 },
+            { id: "veggie", category: "Bratlinge", label: "Gemüsebratling", tag: "veggie", price: 3.9, color: "#7d552c", type: "patty", juicy: 14, fresh: 18, spice: 12 },
+            { id: "vegan_chicken", category: "Bratlinge", label: "vegane Hähnchenalternative", tag: "vegan", price: 4.1, color: "#d1a36d", type: "patty", juicy: 17, fresh: 10, spice: 11 },
+            { id: "falafel", category: "Bratlinge", label: "Falafelbratling", tag: "vegan", price: 3.8, color: "#8d6830", type: "patty", juicy: 10, fresh: 18, spice: 17 },
+            { id: "lettuce", category: "Frische Basis", label: "Pflücksalat", tag: "frisch", price: 0.9, color: "#6f9e44", type: "leaf", juicy: 4, fresh: 22, spice: 2 },
+            { id: "tomato", category: "Frische Basis", label: "Tomate", tag: "Basis", price: 1.0, color: "#c84738", type: "slice", juicy: 15, fresh: 19, spice: 3 },
+            { id: "onion", category: "Frische Basis", label: "rote Zwiebeln", tag: "Basis", price: 0.8, color: "#d9b3ca", type: "ring", juicy: 3, fresh: 12, spice: 13 },
+            { id: "rucola", category: "Frische Basis", label: "Rucola", tag: "krautig", price: 0.9, color: "#476f34", type: "leaf", juicy: 3, fresh: 24, spice: 7 },
+            { id: "cheese", category: "Extras, die glücklich machen", label: "Burgerkäse", tag: "Gold", price: 1.3, color: "#f0bd43", type: "cheese", juicy: 5, fresh: 4, spice: 8 },
+            { id: "bacon", category: "Extras, die glücklich machen", label: "Speck", tag: "knusprig", price: 1.7, color: "#8f3729", type: "bacon", juicy: 8, fresh: 2, spice: 18 },
+            { id: "camembert", category: "Extras, die glücklich machen", label: "Camembert", tag: "Elsässer", price: 1.8, color: "#efe1b5", type: "cheese", juicy: 8, fresh: 4, spice: 7 },
+            { id: "goat", category: "Extras, die glücklich machen", label: "Ziegenkäse", tag: "Geissbock", price: 1.9, color: "#f4e6c2", type: "cheese", juicy: 7, fresh: 5, spice: 11 },
+            { id: "mushroom", category: "Extras, die glücklich machen", label: "Champignons", tag: "Birkenwald", price: 1.2, color: "#b49b79", type: "mushroom", juicy: 8, fresh: 9, spice: 7 },
+            { id: "roesti", category: "Extras, die glücklich machen", label: "Kartoffelrösti", tag: "Smokey", price: 1.5, color: "#d7a342", type: "roesti", juicy: 4, fresh: 4, spice: 10 },
+            { id: "chips", category: "Extras, die glücklich machen", label: "Kartoffelchips", tag: "Knusper", price: 1.2, color: "#d9b44a", type: "chips", juicy: 2, fresh: 3, spice: 12 },
+            { id: "pickle", category: "Soßen & Cremes", label: "Senf-Gurken-Relish", tag: "Erbse", price: 0.8, color: "#7c9f3f", type: "pickle", juicy: 7, fresh: 15, spice: 8 },
+            { id: "sauce", category: "Soßen & Cremes", label: "HANS IM GLÜCK Burgersoße", tag: "Original", price: 0.9, color: "#e79a55", type: "sauce", juicy: 18, fresh: 4, spice: 19 },
+            { id: "avocado", category: "Soßen & Cremes", label: "Avocadocreme", tag: "grün", price: 1.4, color: "#7f9b47", type: "sauce", juicy: 15, fresh: 16, spice: 4 },
+            { id: "chili", category: "Soßen & Cremes", label: "scharfe Chili-Mayo", tag: "feurig", price: 1.0, color: "#b93d27", type: "sauce", juicy: 14, fresh: 3, spice: 26 },
+            { id: "smokey", category: "Soßen & Cremes", label: "Smokey Jam", tag: "wild", price: 1.1, color: "#6b2a1c", type: "jam", juicy: 12, fresh: 3, spice: 20 },
+            { id: "truffle", category: "Soßen & Cremes", label: "Trüffel-Mayo", tag: "edel", price: 1.3, color: "#e8d7b4", type: "sauce", juicy: 14, fresh: 4, spice: 12 },
+            { id: "hummus", category: "Soßen & Cremes", label: "Pink Hummus", tag: "Held", price: 1.1, color: "#d78aa5", type: "sauce", juicy: 12, fresh: 13, spice: 8 }
+        ];
+
+        const signatureRecipes = [
+            { name: "KLASSIK", ids: ["bottom", "beef", "lettuce", "onion", "tomato", "sauce", "top"] },
+            { name: "HANS IM GLÜCK", ids: ["brioche_bottom", "beef", "cheese", "lettuce", "onion", "tomato", "sauce", "brioche_top"] },
+            { name: "BIRKENWALD", ids: ["bottom", "beef", "mushroom", "rucola", "truffle", "top"] },
+            { name: "WILDER WESTEN", ids: ["bottom", "beef", "cheese", "onion", "chips", "smokey", "top"] },
+            { name: "SMOKEY RÖSTI", ids: ["brioche_bottom", "beef", "roesti", "cheese", "smokey", "lettuce", "brioche_top"] },
+            { name: "GLÜCKSGRIFF", ids: ["bottom", "vegan_chicken", "lettuce", "tomato", "sauce", "top"] },
+            { name: "ZEITGEIST", ids: ["brioche_bottom", "vegan_chicken", "cheese", "truffle", "rucola", "brioche_top"] },
+            { name: "WELTENBUMMLER", ids: ["bottom", "falafel", "avocado", "rucola", "pickle", "top"] },
+            { name: "HUMMUSHELD", ids: ["bottom", "chicken", "hummus", "rucola", "tomato", "top"] }
+        ];
+
+        const DOWNLOAD_PASSWORD = "iloves";
+        const DOWNLOAD_FILES = ["burger-viewer.html", "burgeroman.zip"];
+
+        const categoryMeta = [
+            { key: "Brötchen deiner Wahl", step: 1, label: "Brötchen", hint: "Wähle deine Basis" },
+            { key: "Bratlinge", step: 2, label: "Bratling", hint: "Das Herzstück" },
+            { key: "Frische Basis", step: 3, label: "Frisches", hint: "Knackig & grün" },
+            { key: "Extras, die glücklich machen", step: 4, label: "Extras", hint: "Das gewisse Extra" },
+            { key: "Soßen & Cremes", step: 5, label: "Soßen", hint: "Der letzte Schliff" }
+        ];
+
+        const state = {
+            order: [],
+            meshes: [],
+            targets: new Map(),
+            exploded: false,
+            lastToast: 0,
+            customName: "",
+            activeCategory: categoryMeta[0].key,
+            saved: loadSavedBurgers()
+        };
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xdfe5c8);
+        scene.fog = new THREE.Fog(0xdfe5c8, 9, 23);
+
+        const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 100);
+        camera.position.set(5.2, 4.1, 7.2);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 4;
+        controls.maxDistance = 13;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.target.set(0, 1.2, 0);
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.85;
+
+        const burgerGroup = new THREE.Group();
+        scene.add(burgerGroup);
+
+        const materials = {
+            bun: new THREE.MeshStandardMaterial({ color: 0xd99a45, roughness: 0.62, metalness: 0.02 }),
+            bunDark: new THREE.MeshStandardMaterial({ color: 0xa7652f, roughness: 0.72 }),
+            beef: new THREE.MeshStandardMaterial({ color: 0x5a2c1f, roughness: 0.85 }),
+            chicken: new THREE.MeshStandardMaterial({ color: 0xc98c52, roughness: 0.72 }),
+            veggie: new THREE.MeshStandardMaterial({ color: 0x77592d, roughness: 0.86 }),
+            cheese: new THREE.MeshStandardMaterial({ color: 0xf0bd43, roughness: 0.52 }),
+            lettuce: new THREE.MeshStandardMaterial({ color: 0x6f9e44, roughness: 0.78, side: THREE.DoubleSide }),
+            tomato: new THREE.MeshStandardMaterial({ color: 0xc84738, roughness: 0.6 }),
+            onion: new THREE.MeshStandardMaterial({ color: 0xead1df, roughness: 0.48, transparent: true, opacity: 0.82 }),
+            pickle: new THREE.MeshStandardMaterial({ color: 0x7c9f3f, roughness: 0.54 }),
+            sauce: new THREE.MeshStandardMaterial({ color: 0xe79a55, roughness: 0.36 }),
+            sesame: new THREE.MeshStandardMaterial({ color: 0xffefd1, roughness: 0.7 })
+        };
+
+        setupScene();
+        renderIngredientButtons();
+        updateUI();
+        renderSavedList();
+        bindEvents();
+        resize();
+        animate();
+
+        function setupScene() {
+            const hemi = new THREE.HemisphereLight(0xfff7e8, 0x7d674e, 1.65);
+            scene.add(hemi);
+
+            const key = new THREE.DirectionalLight(0xfff4df, 2.2);
+            key.position.set(5.8, 9.4, 4.2);
+            key.castShadow = true;
+            key.shadow.mapSize.set(2048, 2048);
+            key.shadow.camera.left = -7;
+            key.shadow.camera.right = 7;
+            key.shadow.camera.top = 7;
+            key.shadow.camera.bottom = -7;
+            scene.add(key);
+
+            const rim = new THREE.DirectionalLight(0xe6f0c8, 0.85);
+            rim.position.set(-6, 4, -5);
+            scene.add(rim);
+
+            addBirchForest();
+
+            const table = new THREE.Mesh(
+                new THREE.CylinderGeometry(4.6, 4.9, 0.34, 72),
+                new THREE.MeshStandardMaterial({ color: 0x5e3c1d, roughness: 0.72 })
+            );
+            table.position.y = -0.22;
+            table.receiveShadow = true;
+            table.castShadow = true;
+            scene.add(table);
+
+            const plate = new THREE.Mesh(
+                new THREE.CylinderGeometry(3.15, 3.35, 0.16, 96),
+                new THREE.MeshStandardMaterial({ color: 0xfff4e4, roughness: 0.5 })
+            );
+            plate.position.y = 0.03;
+            plate.receiveShadow = true;
+            plate.castShadow = true;
+            scene.add(plate);
+
+            const plateLip = new THREE.Mesh(
+                new THREE.TorusGeometry(3.08, 0.08, 18, 96),
+                new THREE.MeshStandardMaterial({ color: 0xf2dfc6, roughness: 0.55 })
+            );
+            plateLip.rotation.x = Math.PI / 2;
+            plateLip.position.y = 0.14;
+            scene.add(plateLip);
+        }
+
+        function addBirchForest() {
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.64 });
+            const markMat = new THREE.MeshStandardMaterial({ color: 0x242119, roughness: 0.7 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x6e7f3e, roughness: 0.82, transparent: true, opacity: 0.9 });
+            const positions = [
+                [-4.8, -2.7], [-3.5, -4.2], [-1.6, -4.7], [1.7, -4.6],
+                [3.6, -4.0], [4.8, -2.2], [-5.2, 1.6], [5.1, 1.5]
+            ];
+
+            positions.forEach(([x, z], index) => {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 4.4, 16), trunkMat);
+                trunk.position.set(x, 2.0, z);
+                trunk.rotation.z = random(-0.06, 0.06);
+                trunk.castShadow = true;
+                scene.add(trunk);
+
+                for (let i = 0; i < 7; i++) {
+                    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.028, 0.018), markMat);
+                    mark.position.set(x + random(-0.065, 0.065), 0.55 + i * 0.48 + random(-0.05, 0.05), z + 0.08);
+                    mark.rotation.z = random(-0.28, 0.28);
+                    scene.add(mark);
+                }
+
+                const canopy = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.7, 5, 2), leafMat);
+                canopy.position.set(x + random(-0.12, 0.12), 4.1 + random(-0.12, 0.16), z + 0.08);
+                canopy.rotation.set(random(-0.1, 0.1), index % 2 ? 0.18 : -0.18, random(-0.08, 0.08));
+                scene.add(canopy);
+            });
+        }
+
+        function renderIngredientButtons() {
+            ingredientsEl.innerHTML = "";
+            renderCategoryNav();
+
+            const meta = categoryMeta.find(category => category.key === state.activeCategory) || categoryMeta[0];
+            pickerTitleEl.textContent = meta.label;
+            pickerHintEl.textContent = meta.hint;
+
+            catalog.filter(item => item.category === meta.key).forEach(item => {
+                const count = state.order.filter(entry => entry.item.id === item.id).length;
+                const button = document.createElement("button");
+                button.className = "ingredient" + (count ? " selected" : "");
+                button.type = "button";
+                button.innerHTML = `
+                    <span class="swatch" style="background:${item.color}"></span>
+                    <span><strong>${item.label}</strong><span>${formatPrice(item.price)}</span><em>${item.tag}</em></span>
+                `;
+                button.addEventListener("click", () => addIngredient(item.id));
+                ingredientsEl.appendChild(button);
+            });
+            updateStepButtons();
+        }
+
+        function renderCategoryNav() {
+            catnavEl.innerHTML = "";
+            categoryMeta.forEach(meta => {
+                const count = meta.key === "Brötchen deiner Wahl"
+                    ? state.order.filter(entry => entry.item.type === "bun" || entry.item.type === "topBun").length
+                    : state.order.filter(entry => entry.item.category === meta.key).length;
+                const button = document.createElement("button");
+                button.className = "cat";
+                button.type = "button";
+                button.setAttribute("aria-selected", String(state.activeCategory === meta.key));
+                button.innerHTML = `
+                    <span class="cat-step">${meta.step}</span>
+                    <span>${meta.label}</span>
+                    <span class="cat-count">${count}</span>
+                `;
+                button.addEventListener("click", () => {
+                    state.activeCategory = meta.key;
+                    renderIngredientButtons();
+                    updateCoach();
+                    if (!hasCompleteBun() && meta.key !== "Brötchen deiner Wahl") {
+                        showStepError("Bitte wähle zuerst ein vollständiges Brötchen aus. Unten und oben müssen im Burger sein.");
+                    } else {
+                        clearStepError();
+                    }
+                });
+                catnavEl.appendChild(button);
+            });
+        }
+
+        function addStarterBurger() {
+            addIngredient("bottom", true);
+            addIngredient("beef", true);
+            addIngredient("lettuce", true);
+            addIngredient("onion", true);
+            addIngredient("tomato", true);
+            addIngredient("sauce", true);
+            addIngredient("top", true);
+            showToast("KLASSIK-Basis geladen. Jetzt wartet dein Glücksgriff.");
+        }
+
+        function bindEvents() {
+            nameInputEl.addEventListener("input", () => {
+                state.customName = nameInputEl.value.trim();
+                updateUI();
+            });
+            randomNameBtn.addEventListener("click", () => {
+                setBurgerName(randomBurgerName());
+                showToast("Neuer Name: " + state.customName);
+            });
+            layoutSwitchEl.querySelectorAll("button").forEach(button => {
+                button.addEventListener("click", () => {
+                    setLayout(button.dataset.layoutValue);
+                });
+            });
+            document.addEventListener("keydown", event => {
+                if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "d") {
+                    event.preventDefault();
+                    openDownloadGate();
+                } else if (event.key === "Escape" && !downloadGateEl.hidden) {
+                    closeDownloadGate();
+                }
+            });
+            downloadCancelBtn.addEventListener("click", closeDownloadGate);
+            downloadConfirmBtn.addEventListener("click", confirmDownloads);
+            downloadPasswordEl.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    confirmDownloads();
+                }
+            });
+            undoBtn.addEventListener("click", undo);
+            resetBtn.addEventListener("click", () => clearBurger({ clearName: true }));
+            backStepBtn.addEventListener("click", previousStep);
+            nextStepBtn.addEventListener("click", nextStep);
+            chefPickBtn.addEventListener("click", chefMix);
+            randomBurgerBtn.addEventListener("click", randomBurger);
+            saveBurgerBtn.addEventListener("click", saveCurrentBurger);
+            serveBtn.addEventListener("click", serveBurger);
+            autoRotateBtn.addEventListener("click", () => {
+                controls.autoRotate = !controls.autoRotate;
+                autoRotateBtn.textContent = controls.autoRotate ? "||" : ">";
+                autoRotateBtn.title = controls.autoRotate ? "Auto-Drehung pausieren" : "Auto-Drehung starten";
+            });
+            explodeBtn.addEventListener("click", () => {
+                state.exploded = !state.exploded;
+                explodeBtn.textContent = state.exploded ? "-" : "+";
+                explodeBtn.title = state.exploded ? "Schichten zusammenziehen" : "Schichten auseinanderziehen";
+                layoutLayers();
+            });
+            cameraResetBtn.addEventListener("click", resetCamera);
+            window.addEventListener("resize", resize);
+        }
+
+        function setLayout(layout) {
+            const allowed = ["theke", "buehne", "kiosk"];
+            if (!allowed.includes(layout)) return;
+            document.getElementById("app").dataset.layout = layout;
+            layoutSwitchEl.querySelectorAll("button").forEach(button => {
+                button.setAttribute("aria-pressed", String(button.dataset.layoutValue === layout));
+            });
+            window.requestAnimationFrame(resize);
+        }
+
+        function openDownloadGate() {
+            downloadPasswordEl.value = "";
+            downloadErrorEl.textContent = "";
+            downloadGateEl.hidden = false;
+            window.setTimeout(() => downloadPasswordEl.focus(), 0);
+        }
+
+        function closeDownloadGate() {
+            downloadGateEl.hidden = true;
+            downloadPasswordEl.value = "";
+            downloadErrorEl.textContent = "";
+        }
+
+        async function confirmDownloads() {
+            if (downloadPasswordEl.value !== DOWNLOAD_PASSWORD) {
+                downloadErrorEl.textContent = "Passwort stimmt nicht.";
+                downloadPasswordEl.select();
+                return;
+            }
+
+            downloadConfirmBtn.disabled = true;
+            downloadErrorEl.textContent = "";
+
+            try {
+                for (const file of DOWNLOAD_FILES) {
+                    await downloadProjectFile(file);
+                    await wait(220);
+                }
+                closeDownloadGate();
+                showToast("Downloads gestartet.");
+            } catch (error) {
+                downloadErrorEl.textContent = "Download konnte nicht gestartet werden. Prüfe, ob alle Dateien auf dem Server liegen.";
+            } finally {
+                downloadConfirmBtn.disabled = false;
+            }
+        }
+
+        async function downloadProjectFile(fileName) {
+            let blob;
+            if (fileName === "burger-viewer.html") {
+                const response = await fetch(fileName, { cache: "no-store" });
+                if (response.ok) {
+                    blob = await response.blob();
+                } else {
+                    blob = new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
+                }
+            } else {
+                const response = await fetch(fileName, { cache: "no-store" });
+                if (!response.ok) throw new Error("Missing file: " + fileName);
+                blob = await response.blob();
+            }
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function wait(ms) {
+            return new Promise(resolve => window.setTimeout(resolve, ms));
+        }
+
+        function activeStepIndex() {
+            return Math.max(0, categoryMeta.findIndex(meta => meta.key === state.activeCategory));
+        }
+
+        function goToStep(index) {
+            const next = categoryMeta[clamp(index, 0, categoryMeta.length - 1)];
+            state.activeCategory = next.key;
+            renderIngredientButtons();
+            updateCoach();
+            updateStepButtons();
+        }
+
+        function previousStep() {
+            clearStepError();
+            goToStep(activeStepIndex() - 1);
+        }
+
+        function nextStep() {
+            if (!validateBunForProgress()) return;
+            clearStepError();
+            const index = activeStepIndex();
+            if (index >= categoryMeta.length - 1) {
+                serveBurger();
+                return;
+            }
+            goToStep(index + 1);
+        }
+
+        function hasBottomBun() {
+            return state.order.some(entry => entry.item.type === "bun");
+        }
+
+        function hasTopBun() {
+            return state.order.some(entry => entry.item.type === "topBun");
+        }
+
+        function hasCompleteBun() {
+            return hasBottomBun() && hasTopBun();
+        }
+
+        function validateBunForProgress() {
+            if (hasCompleteBun()) return true;
+            const missing = !hasBottomBun() && !hasTopBun()
+                ? "unten und oben"
+                : !hasBottomBun()
+                    ? "unten"
+                    : "oben";
+            showStepError("Brötchen fehlt: Bitte wähle ein Bun " + missing + ", bevor du weitergehst oder servierst.");
+            state.activeCategory = "Brötchen deiner Wahl";
+            renderIngredientButtons();
+            updateCoach();
+            return false;
+        }
+
+        function showStepError(message) {
+            stepErrorEl.textContent = message;
+            stepErrorEl.hidden = false;
+        }
+
+        function clearStepError() {
+            stepErrorEl.hidden = true;
+            stepErrorEl.textContent = "";
+        }
+
+        function updateStepButtons() {
+            const index = activeStepIndex();
+            backStepBtn.disabled = index === 0;
+            const last = index === categoryMeta.length - 1;
+            nextStepBtn.textContent = last ? "Prüfen" : "Weiter";
+            nextStepBtn.classList.toggle("is-hidden", last);
+            serveBtn.classList.toggle("is-hidden", !last);
+        }
+
+        function addIngredient(id, silent = false) {
+            const item = catalog.find(entry => entry.id === id);
+            if (!item) return;
+
+            if (item.type === "bun" || item.type === "topBun") {
+                const oldBuns = state.order.filter(entry => entry.item.type === item.type);
+                oldBuns.forEach(entry => {
+                    animateOut(entry.mesh, () => burgerGroup.remove(entry.mesh));
+                    state.targets.delete(entry.id);
+                });
+                state.order = state.order.filter(entry => entry.item.type !== item.type);
+            }
+
+            const layer = createLayer(item, state.order.length);
+            const entry = {
+                id: cryptoSafeId(),
+                item,
+                mesh: layer,
+                born: performance.now()
+            };
+
+            if (item.type === "bun") {
+                state.order.unshift(entry);
+            } else if (item.type === "topBun") {
+                state.order.push(entry);
+            } else {
+                const topIndex = state.order.findIndex(row => row.item.type === "topBun");
+                if (topIndex >= 0) {
+                    state.order.splice(topIndex, 0, entry);
+                } else {
+                    state.order.push(entry);
+                }
+            }
+            state.meshes.push(layer);
+            burgerGroup.add(layer);
+            layer.position.set(random(-0.08, 0.08), 5.7 + state.order.length * 0.16, random(-0.08, 0.08));
+            layer.rotation.set(random(-0.26, 0.26), random(-0.8, 0.8), random(-0.16, 0.16));
+            layer.scale.setScalar(0.86);
+
+            layoutLayers();
+            updateUI();
+
+            if (!silent) {
+                showToast(item.label + " hinzugefügt");
+            }
+            if (item.type === "bun" || item.type === "topBun") {
+                if (hasCompleteBun()) clearStepError();
+            } else if (!silent && !hasCompleteBun()) {
+                showStepError("Brötchen fehlt: Du kannst hier ändern, aber zum Weitergehen brauchst du ein Bun unten und oben.");
+            }
+        }
+
+        function createLayer(item, index) {
+            const group = new THREE.Group();
+            group.userData.kind = item.type;
+            group.userData.label = item.label;
+            group.userData.floatOffset = Math.random() * Math.PI * 2;
+
+            if (item.type === "bun") {
+                addBun(group, false);
+            } else if (item.type === "topBun") {
+                addBun(group, true);
+            } else if (item.type === "patty") {
+                addPatty(group, item);
+            } else if (item.type === "cheese") {
+                addCheese(group, item);
+            } else if (item.type === "leaf") {
+                addLettuce(group, item);
+            } else if (item.type === "slice") {
+                addTomato(group, item);
+            } else if (item.type === "ring") {
+                addOnion(group, item);
+            } else if (item.type === "pickle") {
+                addPickle(group, item);
+            } else if (item.type === "sauce" || item.type === "jam") {
+                addSauce(group, item);
+            } else if (item.type === "bacon") {
+                addBacon(group, item);
+            } else if (item.type === "mushroom") {
+                addMushroom(group, item);
+            } else if (item.type === "roesti") {
+                addRoesti(group, item);
+            } else if (item.type === "chips") {
+                addChips(group, item);
+            }
+
+            group.traverse(obj => {
+                if (obj.isMesh) {
+                    obj.castShadow = true;
+                    obj.receiveShadow = true;
+                }
+            });
+
+            group.rotation.y = index * 0.18;
+            return group;
+        }
+
+        function matFor(item, options = {}) {
+            return new THREE.MeshStandardMaterial({
+                color: new THREE.Color(item.color),
+                roughness: options.roughness ?? 0.62,
+                metalness: options.metalness ?? 0.02,
+                side: options.side,
+                transparent: options.transparent,
+                opacity: options.opacity
+            });
+        }
+
+        function addBun(group, top) {
+            const main = new THREE.Mesh(
+                top ? new THREE.SphereGeometry(1.48, 56, 28, 0, Math.PI * 2, 0, Math.PI * 0.54) : new THREE.CylinderGeometry(1.52, 1.44, 0.48, 64),
+                materials.bun
+            );
+            main.scale.y = top ? 0.62 : 0.72;
+            main.position.y = top ? -0.12 : 0;
+            group.add(main);
+
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.14, 64), materials.bunDark);
+            base.position.y = top ? -0.1 : -0.26;
+            group.add(base);
+
+            if (top) {
+                for (let i = 0; i < 18; i++) {
+                    const sesame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), materials.sesame);
+                    const a = random(0, Math.PI * 2);
+                    const r = random(0.22, 1.08);
+                    sesame.scale.set(1.6, 0.52, 0.86);
+                    sesame.position.set(Math.cos(a) * r, random(0.36, 0.58), Math.sin(a) * r * 0.72);
+                    sesame.rotation.set(random(0.4, 1.2), a, random(-0.5, 0.5));
+                    group.add(sesame);
+                }
+            }
+        }
+
+        function addPatty(group, item) {
+            const mat = item.id === "beef" ? materials.beef : matFor(item, { roughness: 0.78 });
+            const patty = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.5, 0.42, 48), mat);
+            patty.scale.x = 1.05;
+            patty.scale.z = 0.95;
+            group.add(patty);
+
+            for (let i = 0; i < 13; i++) {
+                const char = new THREE.Mesh(
+                    new THREE.BoxGeometry(random(0.12, 0.26), 0.012, 0.035),
+                    new THREE.MeshStandardMaterial({ color: 0x2e1711, roughness: 0.8 })
+                );
+                const a = random(0, Math.PI * 2);
+                const r = random(0.25, 1.18);
+                char.position.set(Math.cos(a) * r, 0.22, Math.sin(a) * r);
+                char.rotation.y = a;
+                group.add(char);
+            }
+        }
+
+        function addCheese(group, item) {
+            const shape = new THREE.Shape();
+            shape.moveTo(-1.55, -1.25);
+            shape.lineTo(1.48, -1.18);
+            shape.lineTo(1.38, 1.36);
+            shape.lineTo(-1.42, 1.24);
+            shape.closePath();
+            const cheese = new THREE.Mesh(
+                new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false }),
+                item.id === "cheese" ? materials.cheese : matFor(item, { roughness: 0.52 })
+            );
+            cheese.rotation.x = -Math.PI / 2;
+            cheese.position.y = 0.02;
+            cheese.position.z = 0.02;
+            group.add(cheese);
+
+            for (let i = 0; i < 4; i++) {
+                const drip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 10), item.id === "cheese" ? materials.cheese : matFor(item, { roughness: 0.52 }));
+                const a = i * Math.PI * 0.5 + 0.3;
+                drip.scale.set(0.75, 0.36, 1.6);
+                drip.position.set(Math.cos(a) * 1.38, -0.08, Math.sin(a) * 1.22);
+                group.add(drip);
+            }
+        }
+
+        function addLettuce(group, item) {
+            const mat = item.id === "lettuce" ? materials.lettuce : matFor(item, { roughness: 0.78, side: THREE.DoubleSide });
+            for (let i = 0; i < 10; i++) {
+                const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.42, 8, 2), mat);
+                const a = (i / 10) * Math.PI * 2;
+                leaf.position.set(Math.cos(a) * 0.98, 0, Math.sin(a) * 0.98);
+                leaf.rotation.set(random(-0.22, 0.22), -a + Math.PI / 2, random(-0.15, 0.15));
+                leaf.scale.x = random(0.85, 1.16);
+                leaf.scale.y = random(0.85, 1.22);
+                group.add(leaf);
+            }
+        }
+
+        function addTomato(group, item) {
+            const mat = item.id === "tomato" ? materials.tomato : matFor(item);
+            for (let i = 0; i < 3; i++) {
+                const tomato = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 48), mat);
+                tomato.position.set((i - 1) * 0.62, 0, i % 2 ? 0.28 : -0.18);
+                tomato.rotation.y = random(-0.2, 0.2);
+                group.add(tomato);
+            }
+        }
+
+        function addOnion(group, item) {
+            const mat = item.id === "onion" ? materials.onion : matFor(item, { transparent: true, opacity: 0.82 });
+            for (let i = 0; i < 4; i++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 12, 32), mat);
+                const a = i * Math.PI * 0.5 + 0.35;
+                ring.position.set(Math.cos(a) * 0.64, 0, Math.sin(a) * 0.5);
+                ring.rotation.x = Math.PI / 2;
+                ring.rotation.z = a;
+                group.add(ring);
+            }
+        }
+
+        function addPickle(group, item) {
+            const mat = item.id === "pickle" ? materials.pickle : matFor(item);
+            for (let i = 0; i < 5; i++) {
+                const pickle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 32), mat);
+                const a = (i / 5) * Math.PI * 2 + 0.1;
+                pickle.position.set(Math.cos(a) * random(0.25, 1.05), 0, Math.sin(a) * random(0.22, 0.92));
+                pickle.rotation.y = a;
+                group.add(pickle);
+            }
+        }
+
+        function addSauce(group, item) {
+            const mat = item.id === "sauce" ? materials.sauce : matFor(item, { roughness: 0.36 });
+            const sauce = new THREE.Mesh(new THREE.TorusGeometry(0.78, item.type === "jam" ? 0.08 : 0.105, 16, 80), mat);
+            sauce.rotation.x = Math.PI / 2;
+            sauce.scale.x = 1.25;
+            sauce.scale.y = 0.82;
+            group.add(sauce);
+
+            for (let i = 0; i < 6; i++) {
+                const drop = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 10), mat);
+                const a = i * Math.PI / 3;
+                drop.scale.set(1, 0.32, 1.15);
+                drop.position.set(Math.cos(a) * 1.1, -0.04, Math.sin(a) * 0.82);
+                group.add(drop);
+            }
+        }
+
+        function addBacon(group, item) {
+            const mat = matFor(item, { roughness: 0.58 });
+            const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0b081, roughness: 0.62 });
+            for (let i = 0; i < 3; i++) {
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.08, 0.18), mat);
+                strip.position.set(0, 0, (i - 1) * 0.32);
+                strip.rotation.y = random(-0.18, 0.18);
+                group.add(strip);
+
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.085, 0.035), stripeMat);
+                stripe.position.set(0, 0.01, (i - 1) * 0.32);
+                stripe.rotation.copy(strip.rotation);
+                group.add(stripe);
+            }
+        }
+
+        function addMushroom(group, item) {
+            const capMat = matFor(item, { roughness: 0.68 });
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0xe8d8bf, roughness: 0.7 });
+            for (let i = 0; i < 7; i++) {
+                const a = (i / 7) * Math.PI * 2 + random(-0.2, 0.2);
+                const r = random(0.25, 1.05);
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 10), capMat);
+                cap.scale.set(1.1, 0.42, 0.88);
+                cap.position.set(Math.cos(a) * r, 0.08, Math.sin(a) * r);
+                group.add(cap);
+
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.18, 12), stemMat);
+                stem.position.set(cap.position.x, -0.02, cap.position.z);
+                group.add(stem);
+            }
+        }
+
+        function addRoesti(group, item) {
+            const mat = matFor(item, { roughness: 0.82 });
+            const roesti = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.18, 0.22, 52), mat);
+            roesti.scale.x = 1.15;
+            roesti.scale.z = 0.92;
+            group.add(roesti);
+
+            const crispMat = new THREE.MeshStandardMaterial({ color: 0x8d5a1f, roughness: 0.85 });
+            for (let i = 0; i < 18; i++) {
+                const crisp = new THREE.Mesh(new THREE.BoxGeometry(random(0.1, 0.22), 0.018, 0.035), crispMat);
+                const a = random(0, Math.PI * 2);
+                const r = random(0.22, 1.04);
+                crisp.position.set(Math.cos(a) * r, 0.13, Math.sin(a) * r);
+                crisp.rotation.y = a;
+                group.add(crisp);
+            }
+        }
+
+        function addChips(group, item) {
+            const mat = matFor(item, { roughness: 0.7 });
+            for (let i = 0; i < 9; i++) {
+                const chip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.16), mat);
+                const a = random(0, Math.PI * 2);
+                const r = random(0.18, 1.18);
+                chip.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+                chip.rotation.set(random(-0.1, 0.1), a, random(-0.2, 0.2));
+                group.add(chip);
+            }
+        }
+
+        function layoutLayers() {
+            let y = 0.34;
+            state.order.forEach((entry, index) => {
+                const height = layerHeight(entry.item.type);
+                const spread = state.exploded ? index * 0.22 : 0;
+                const target = {
+                    x: state.exploded ? Math.sin(index * 0.9) * 0.18 : 0,
+                    y: y + height * 0.5 + spread,
+                    z: state.exploded ? Math.cos(index * 0.85) * 0.14 : 0,
+                    scale: 1
+                };
+                state.targets.set(entry.id, target);
+                y += height;
+            });
+            controls.target.y = Math.min(2.2, 0.8 + y * 0.24);
+        }
+
+        function layerHeight(type) {
+            const map = {
+                bun: 0.42,
+                topBun: 0.58,
+                patty: 0.44,
+                cheese: 0.18,
+                leaf: 0.18,
+                slice: 0.2,
+                ring: 0.18,
+                pickle: 0.16,
+                sauce: 0.16,
+                jam: 0.14,
+                bacon: 0.16,
+                mushroom: 0.18,
+                roesti: 0.26,
+                chips: 0.18
+            };
+            return map[type] || 0.22;
+        }
+
+        function updateUI() {
+            const total = state.order.reduce((sum, entry) => sum + entry.item.price, 0);
+            const juicy = clamp(state.order.reduce((sum, entry) => sum + entry.item.juicy, 0), 0, 100);
+            const fresh = clamp(state.order.reduce((sum, entry) => sum + entry.item.fresh, 0), 0, 100);
+            const spice = clamp(state.order.reduce((sum, entry) => sum + entry.item.spice, 0), 0, 100);
+            const balance = Math.round((100 - Math.abs(juicy - fresh) * 0.34 - Math.abs(spice - 38) * 0.46) * Math.min(1, state.order.length / 7));
+            const score = clamp(balance, 0, 100);
+
+            layerCountEl.textContent = state.order.length === 1 ? "1 Schicht" : state.order.length + " Schichten";
+            priceEl.textContent = formatPrice(total);
+            priceChipEl.textContent = formatPrice(total);
+            scoreFillEl.style.width = score + "%";
+            scoreTextEl.textContent = score;
+            juicyEl.textContent = juicy;
+            freshEl.textContent = fresh;
+            spiceEl.textContent = spice;
+            undoBtn.disabled = state.order.length === 0;
+            resetBtn.disabled = state.order.length === 0;
+            saveBurgerBtn.disabled = state.order.length === 0;
+
+            burgerNameEl.textContent = makeBurgerName();
+
+            renderStackList();
+            updateCoach();
+            renderIngredientButtons();
+        }
+
+        function updateCoach() {
+            const next = categoryMeta.find(meta => {
+                if (meta.key === "Brötchen deiner Wahl") {
+                    return !state.order.some(entry => entry.item.type === "bun" || entry.item.type === "topBun");
+                }
+                return !state.order.some(entry => entry.item.category === meta.key);
+            });
+
+            if (next) {
+                coachStepEl.textContent = next.step;
+                statusTextEl.textContent = next.label + " — " + next.hint;
+            } else {
+                coachStepEl.textContent = "✓";
+                statusTextEl.textContent = "Sieht lecker aus — ab zum Servieren!";
+            }
+        }
+
+        function renderStackList() {
+            stackListEl.innerHTML = "";
+            if (!state.order.length) {
+                const empty = document.createElement("div");
+                empty.className = "stack-empty";
+                empty.textContent = "Noch keine Zutaten im Burger.";
+                stackListEl.appendChild(empty);
+                return;
+            }
+
+            [...state.order].reverse().forEach(entry => {
+                const row = document.createElement("div");
+                row.className = "order-item";
+                row.innerHTML = `
+                    <span class="order-dot" style="background:${entry.item.color}"></span>
+                    <span class="order-name">${entry.item.label}</span>
+                    <button class="remove" type="button" aria-label="${entry.item.label} entfernen">x</button>
+                `;
+                row.querySelector("button").addEventListener("click", () => removeEntry(entry.id));
+                stackListEl.appendChild(row);
+            });
+        }
+
+        function makeBurgerName() {
+            if (state.customName) return state.customName;
+            const ids = new Set(state.order.map(entry => entry.item.id));
+            if (!state.order.length) return "Leerer Teller";
+            if (ids.has("mushroom") && ids.has("truffle")) return "Birkenwald";
+            if (ids.has("beef") && ids.has("cheese") && ids.has("bacon")) return "Käse & Speck";
+            if (ids.has("beef") && ids.has("roesti") && ids.has("smokey")) return "Smokey Rösti";
+            if (ids.has("beef") && ids.has("chips") && ids.has("cheese")) return "Hochstapler";
+            if (ids.has("camembert") && ids.has("smokey")) return "Elsässer";
+            if (ids.has("goat") && ids.has("chili")) return "Feuriger";
+            if (ids.has("vegan_chicken") && ids.has("truffle")) return "Zeitgeist";
+            if (ids.has("vegan_chicken")) return "Glücksgriff";
+            if (ids.has("falafel") && ids.has("avocado")) return "Weltenbummler";
+            if (ids.has("hummus") && ids.has("rucola")) return "Hummusheld";
+            if (ids.has("veggie") && ids.has("cheese") && ids.has("avocado")) return "Wolpertinger";
+            if (state.order.length >= 10) return "Marktschreier";
+            if (ids.has("beef") && ids.has("sauce") && ids.has("lettuce") && ids.has("tomato") && ids.has("onion")) return "Klassik";
+            return "Eigener Glücksgriff";
+        }
+
+        function setBurgerName(name) {
+            state.customName = name.trim().slice(0, 34);
+            nameInputEl.value = state.customName;
+            updateUI();
+        }
+
+        function removeEntry(id) {
+            const index = state.order.findIndex(entry => entry.id === id);
+            if (index < 0) return;
+            const [entry] = state.order.splice(index, 1);
+            animateOut(entry.mesh, () => burgerGroup.remove(entry.mesh));
+            state.targets.delete(id);
+            layoutLayers();
+            updateUI();
+            showToast(entry.item.label + " entfernt");
+        }
+
+        function undo() {
+            if (!state.order.length) return;
+            removeEntry(state.order[state.order.length - 1].id);
+        }
+
+        function clearBurger(options = {}) {
+            [...state.order].forEach(entry => animateOut(entry.mesh, () => burgerGroup.remove(entry.mesh)));
+            state.order = [];
+            state.targets.clear();
+            state.activeCategory = categoryMeta[0].key;
+            if (options.clearName) {
+                setBurgerName("");
+            }
+            clearStepError();
+            updateUI();
+            if (!options.silent) {
+                showToast("Burger geleert");
+            }
+        }
+
+        function chefMix() {
+            clearBurger({ silent: true });
+            const recipe = signatureRecipes[randomInt(0, signatureRecipes.length - 1)];
+            setBurgerName(recipe.name);
+            recipe.ids.forEach((id, idx) => window.setTimeout(() => addIngredient(id, true), idx * 115));
+            window.setTimeout(() => showToast(recipe.name + " als Glücksgriff gebaut"), recipe.ids.length * 115 + 120);
+        }
+
+        function randomBurger() {
+            const bunPair = Math.random() > 0.45 ? ["brioche_bottom", "brioche_top"] : ["bottom", "top"];
+            const middle = ["beef", "chicken", "veggie", "vegan_chicken", "falafel"];
+            const fresh = shuffle(["lettuce", "tomato", "onion", "rucola"]).slice(0, randomInt(2, 4));
+            const extras = shuffle(["cheese", "bacon", "camembert", "goat", "mushroom", "roesti", "chips"]).slice(0, randomInt(1, 3));
+            const sauces = shuffle(["sauce", "avocado", "chili", "smokey", "truffle", "hummus", "pickle"]).slice(0, randomInt(1, 2));
+            const order = [bunPair[0], middle[randomInt(0, middle.length - 1)], ...fresh, ...extras, ...sauces, bunPair[1]];
+            clearBurger({ silent: true });
+            setBurgerName(randomBurgerName());
+            order.forEach((id, idx) => window.setTimeout(() => addIngredient(id, true), idx * 70));
+            window.setTimeout(() => {
+                updateUI();
+                showToast(makeBurgerName() + " im Schnelllauf gebaut");
+            }, order.length * 70 + 180);
+        }
+
+        function saveCurrentBurger() {
+            if (!state.order.length) {
+                showToast("Zum Speichern braucht der Burger Zutaten.");
+                return;
+            }
+            if (!validateBunForProgress()) return;
+
+            const saved = {
+                id: cryptoSafeId(),
+                name: makeBurgerName(),
+                ingredients: state.order.map(entry => entry.item.id),
+                createdAt: Date.now()
+            };
+
+            state.saved = [saved, ...state.saved.filter(entry => entry.name !== saved.name)].slice(0, 6);
+            persistSavedBurgers();
+            renderSavedList();
+            showToast(saved.name + " gespeichert");
+        }
+
+        function loadBurger(saved) {
+            clearBurger({ silent: true });
+            setBurgerName(saved.name);
+            saved.ingredients.forEach((id, idx) => window.setTimeout(() => addIngredient(id, true), idx * 55));
+            window.setTimeout(() => {
+                updateUI();
+                showToast(saved.name + " geladen");
+            }, saved.ingredients.length * 55 + 180);
+        }
+
+        function deleteSavedBurger(id) {
+            state.saved = state.saved.filter(entry => entry.id !== id);
+            persistSavedBurgers();
+            renderSavedList();
+            showToast("Favorit entfernt");
+        }
+
+        function renderSavedList() {
+            savedListEl.innerHTML = "";
+            if (!state.saved.length) {
+                const empty = document.createElement("div");
+                empty.className = "stack-empty";
+                empty.textContent = "Noch keine Favoriten.";
+                savedListEl.appendChild(empty);
+                return;
+            }
+
+            state.saved.forEach(saved => {
+                const row = document.createElement("div");
+                row.className = "saved-item";
+                const safeName = escapeHtml(saved.name);
+                row.innerHTML = `
+                    <button class="saved-load" type="button">
+                        <strong>${safeName}</strong>
+                        <span>${saved.ingredients.length} Schichten</span>
+                    </button>
+                    <button class="remove" type="button" aria-label="Favorit löschen">x</button>
+                `;
+                row.querySelector(".saved-load").addEventListener("click", () => loadBurger(saved));
+                row.querySelector(".remove").addEventListener("click", () => deleteSavedBurger(saved.id));
+                savedListEl.appendChild(row);
+            });
+        }
+
+        function serveBurger() {
+            if (!state.order.length) {
+                showToast("Der Teller ist noch leer.");
+                return;
+            }
+            if (!validateBunForProgress()) return;
+            burgerGroup.children.forEach((mesh, index) => {
+                mesh.userData.pulseUntil = performance.now() + 950 + index * 45;
+            });
+            showToast(makeBurgerName() + " serviert für " + priceEl.textContent + ".");
+        }
+
+        function animateOut(mesh, done) {
+            mesh.userData.removing = true;
+            mesh.userData.removeStarted = performance.now();
+            mesh.userData.removeDone = done;
+        }
+
+        function resetCamera() {
+            camera.position.set(5.2, 4.1, 7.2);
+            controls.target.set(0, 1.2, 0);
+            controls.update();
+        }
+
+        function animate(now = performance.now()) {
+            requestAnimationFrame(animate);
+
+            state.order.forEach(entry => {
+                const target = state.targets.get(entry.id);
+                if (!target) return;
+                const mesh = entry.mesh;
+                const t = Math.min(1, (now - entry.born) / 820);
+                const ease = easeOutBack(t);
+                mesh.position.x += (target.x - mesh.position.x) * 0.12;
+                mesh.position.z += (target.z - mesh.position.z) * 0.12;
+                mesh.position.y = mesh.position.y + (target.y - mesh.position.y) * (0.08 + ease * 0.08);
+                mesh.scale.setScalar(mesh.scale.x + (target.scale - mesh.scale.x) * 0.14);
+                mesh.rotation.x *= 0.92;
+                mesh.rotation.z *= 0.92;
+                mesh.rotation.y += Math.sin(now * 0.0014 + mesh.userData.floatOffset) * 0.0009;
+
+                if (mesh.userData.pulseUntil && mesh.userData.pulseUntil > now) {
+                    const pulse = 1 + Math.sin((mesh.userData.pulseUntil - now) * 0.025) * 0.018;
+                    mesh.scale.setScalar(pulse);
+                }
+            });
+
+            burgerGroup.children.forEach(mesh => {
+                if (!mesh.userData.removing) return;
+                const progress = Math.min(1, (now - mesh.userData.removeStarted) / 360);
+                mesh.position.y += 0.035;
+                mesh.rotation.y += 0.06;
+                mesh.scale.setScalar(1 - progress * 0.8);
+                if (progress >= 1) {
+                    mesh.userData.removing = false;
+                    if (mesh.userData.removeDone) mesh.userData.removeDone();
+                }
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            const width = Math.max(1, rect.width);
+            const height = Math.max(1, rect.height);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height, false);
+        }
+
+        function showToast(message) {
+            toastEl.textContent = message;
+            toastEl.classList.add("show");
+            const stamp = Date.now();
+            state.lastToast = stamp;
+            window.setTimeout(() => {
+                if (state.lastToast === stamp) {
+                    toastEl.classList.remove("show");
+                }
+            }, 1900);
+        }
+
+        function formatPrice(value) {
+            return value.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+        }
+
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        function random(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function randomInt(min, max) {
+            return Math.floor(random(min, max + 1));
+        }
+
+        function shuffle(items) {
+            const copy = [...items];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = randomInt(0, i);
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function randomBurgerName() {
+            const names = [
+                "BIRKENKÖNIG", "GOLDGRIFF", "WALDGEFLÜSTER", "KNUSPERSCHALK",
+                "KRÄUTERGLÜCK", "FEUERFREUND", "SAFTGRAF", "RÖSTIHELD",
+                "SOSSENZAUBER", "GIPFELSTÜRMER", "WALDMEISTER", "TELLERGLÜCK"
+            ];
+            return names[randomInt(0, names.length - 1)];
+        }
+
+        function loadSavedBurgers() {
+            try {
+                const raw = window.localStorage.getItem("higSavedBurgers");
+                const parsed = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(parsed)) return [];
+                return parsed
+                    .filter(entry => entry && typeof entry.name === "string" && Array.isArray(entry.ingredients))
+                    .map(entry => ({
+                        id: entry.id || cryptoSafeId(),
+                        name: entry.name.slice(0, 34),
+                        ingredients: entry.ingredients.filter(id => catalog.some(item => item.id === id)).slice(0, 14),
+                        createdAt: Number(entry.createdAt) || Date.now()
+                    }))
+                    .filter(entry => entry.ingredients.length)
+                    .slice(0, 6);
+            } catch (error) {
+                return [];
+            }
+        }
+
+        function persistSavedBurgers() {
+            try {
+                window.localStorage.setItem("higSavedBurgers", JSON.stringify(state.saved));
+            } catch (error) {
+                showToast("Speichern ist im Browser gerade blockiert.");
+            }
+        }
+
+        function escapeHtml(value) {
+            return value.replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                "\"": "&quot;",
+                "'": "&#039;"
+            }[char]));
+        }
+
+        function easeOutBack(x) {
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+        }
+
+        function cryptoSafeId() {
+            if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+            return "layer-" + Math.random().toString(16).slice(2) + Date.now();
+        }
+    })();
+    </script>
+</body>
+</html>
